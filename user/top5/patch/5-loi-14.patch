@@ -1,0 +1,130 @@
+diff --git a/backend/src/modules/orders/orders.service.ts b/backend/src/modules/orders/orders.service.ts
+index d18a0a3..73b41b0 100644
+--- a/backend/src/modules/orders/orders.service.ts
++++ b/backend/src/modules/orders/orders.service.ts
+@@ -1029,7 +1029,12 @@ export class OrdersService {
+     const id = assertUuid(rawId);
+     const order = await this.database.order.findUnique({
+       where: { id },
+-      include: ORDER_INCLUDE_SORTED_ITEMS,
++      include: {
++        items: {
++          ...ORDER_INCLUDE_SORTED_ITEMS.items,
++          include: { product: { select: { active: true } } },
++        },
++      },
+     });
+ 
+     if (!order) {
+@@ -1037,6 +1042,9 @@ export class OrdersService {
+     }
+ 
+     const productIds = order.items.map((item) => item.productId);
++    const inactiveIds = new Set(
++      order.items.filter((item) => item.product?.active === false).map((item) => item.productId),
++    );
+     const activeWarehouses = await this.database.warehouse.findMany({
+       where: { active: true },
+       orderBy: [{ warehouseCode: "asc" }, { id: "asc" }],
+@@ -1065,6 +1073,7 @@ export class OrdersService {
+                 product_code: orderItem.productCodeSnapshot,
+                 product_name: orderItem.productNameSnapshot,
+                 unit: orderItem.unitSnapshot as ProductUnit,
++                product_active: !inactiveIds.has(orderItem.productId),
+                 required_quantity: orderItem.quantity,
+                 available_quantity: null,
+                 shortage_quantity: null,
+@@ -1078,6 +1087,7 @@ export class OrdersService {
+                 product_code: orderItem.productCodeSnapshot,
+                 product_name: orderItem.productNameSnapshot,
+                 unit: orderItem.unitSnapshot as ProductUnit,
++                product_active: !inactiveIds.has(orderItem.productId),
+                 required_quantity: orderItem.quantity,
+                 available_quantity: availableQuantity,
+                 shortage_quantity: 0,
+@@ -1090,6 +1100,7 @@ export class OrdersService {
+               product_code: orderItem.productCodeSnapshot,
+               product_name: orderItem.productNameSnapshot,
+               unit: orderItem.unitSnapshot as ProductUnit,
++              product_active: !inactiveIds.has(orderItem.productId),
+               required_quantity: orderItem.quantity,
+               available_quantity: availableQuantity,
+               shortage_quantity: orderItem.quantity - availableQuantity,
+@@ -1118,7 +1129,7 @@ export class OrdersService {
+       order_code: order.orderCode,
+       calculated_at: new Date().toISOString(),
+       reservation_created: false,
+-      can_confirm: order.status === "DRAFT" && order.items.length > 0 && warehouseResults.some((warehouse) => warehouse.status === "ENOUGH"),
++      can_confirm: order.status === "DRAFT" && order.items.length > 0 && inactiveIds.size === 0 && warehouseResults.some((warehouse) => warehouse.status === "ENOUGH"),
+       distance_ranking: "UNAVAILABLE",
+       warehouses: warehouseResults,
+     };
+diff --git a/backend/src/modules/orders/orders.types.ts b/backend/src/modules/orders/orders.types.ts
+index 03c96cb..310ab16 100644
+--- a/backend/src/modules/orders/orders.types.ts
++++ b/backend/src/modules/orders/orders.types.ts
+@@ -133,6 +133,7 @@ export interface OrderAvailabilityItemResponse {
+   product_code: string;
+   product_name: string;
+   unit: ProductUnit;
++  product_active: boolean;
+   required_quantity: number;
+   available_quantity: number | null;
+   shortage_quantity: number | null;
+diff --git a/frontend/src/features/orders/OrdersPage.tsx b/frontend/src/features/orders/OrdersPage.tsx
+index 8c7161d..197d4b1 100644
+--- a/frontend/src/features/orders/OrdersPage.tsx
++++ b/frontend/src/features/orders/OrdersPage.tsx
+@@ -78,6 +78,9 @@ export function OrdersPage({
+   const [availability, setAvailability] = useState<OrderAvailability | null>(
+     null,
+   );
++  const inactiveCodes = (availability?.warehouses[0]?.items ?? [])
++    .filter((item) => item.product_active === false)
++    .map((item) => item.product_code);
+   const [loadingAvailability, setLoadingAvailability] = useState(false);
+ 
+   const [formMode, setFormMode] = useState<"closed" | "create" | "edit">(
+@@ -1347,7 +1350,9 @@ export function OrdersPage({
+                         Xác nhận và giữ hàng
+                       </button>
+                     </>
+-                  ) : <p role="status">Chưa có một kho đáp ứng toàn bộ đơn hàng.</p>}
++                  ) : <p role="status">{inactiveCodes.length > 0
++                        ? `Không xác nhận được: sản phẩm ${inactiveCodes.join(", ")} đã ngừng kinh doanh. Sửa đơn để bỏ sản phẩm này.`
++                        : "Chưa có một kho đáp ứng toàn bộ đơn hàng."}</p>}
+                 </div>
+               )}
+               <p className="field-hint">Điều phối viên tự chọn một kho đủ toàn bộ đơn hàng.</p>
+@@ -1379,7 +1384,7 @@ export function OrdersPage({
+                         {wh.warehouse_code} — {wh.warehouse_name}
+                       </strong>
+                       <span className="role-pill">
+-                        {AVAILABILITY_LABELS[wh.status]}
++                        {inactiveCodes.length > 0 ? "Không phân bổ được" : AVAILABILITY_LABELS[wh.status]}
+                       </span>
+                     </div>
+ 
+@@ -1441,7 +1446,9 @@ export function OrdersPage({
+                                 : item.shortage_quantity}
+                             </td>
+                             <td style={{ padding: "6px", fontWeight: 700 }}>
+-                              {AVAILABILITY_LABELS[item.status]}
++                              {item.product_active === false
++                                ? "Sản phẩm đã ngừng kinh doanh"
++                                : AVAILABILITY_LABELS[item.status]}
+                             </td>
+                           </tr>
+                         ))}
+diff --git a/frontend/src/features/orders/orders-api.ts b/frontend/src/features/orders/orders-api.ts
+index 6fcf8e1..9075f3f 100644
+--- a/frontend/src/features/orders/orders-api.ts
++++ b/frontend/src/features/orders/orders-api.ts
+@@ -124,6 +124,7 @@ export interface OrderAvailabilityItem {
+   product_code: string;
+   product_name: string;
+   unit: ProductUnit;
++  product_active: boolean;
+   required_quantity: number;
+   available_quantity: number | null;
+   shortage_quantity: number | null;

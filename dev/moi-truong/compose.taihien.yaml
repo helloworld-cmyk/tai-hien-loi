@@ -1,0 +1,9 @@
+# Đè lên docker-compose.yml của GearLoop: chỉ đổi image và cổng, giữ nguyên cấu hình nhóm SE_07 giao nộp.
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:55450:5432"
+  app:
+    image: ${APP_IMAGE:-taihien-dr-app:v2.0.0}
+    ports: !override
+      - "127.0.0.1:4320:3000"

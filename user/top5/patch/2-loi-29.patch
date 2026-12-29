@@ -1,0 +1,133 @@
+diff --git a/backend/src/modules/admin/admin-users.service.ts b/backend/src/modules/admin/admin-users.service.ts
+index b348eb8..3e17202 100644
+--- a/backend/src/modules/admin/admin-users.service.ts
++++ b/backend/src/modules/admin/admin-users.service.ts
+@@ -14,6 +14,7 @@ import {
+   type CreateAdminUserInput,
+   type UpdateAdminUserInput,
+ } from "./admin-users.validation";
++import { assertInactiveWarehouseKeepsReceiver } from "../warehouses/goods-outside";
+ 
+ @Injectable()
+ export class AdminUsersService {
+@@ -178,6 +179,9 @@ export class AdminUsersService {
+ 
+       const roleChanged = nextRole !== current.role;
+       const activeChanged = nextActive !== current.active;
++      if (roleChanged && current.warehouseId) {
++        await assertInactiveWarehouseKeepsReceiver(tx, current.warehouseId, id);
++      }
+       const updatedCount = await tx.user.updateMany({
+         where: { id, version: input.expected_version },
+         data: {
+diff --git a/backend/src/modules/fulfillment/fulfillment.service.ts b/backend/src/modules/fulfillment/fulfillment.service.ts
+index 0b8e0eb..69b4952 100644
+--- a/backend/src/modules/fulfillment/fulfillment.service.ts
++++ b/backend/src/modules/fulfillment/fulfillment.service.ts
+@@ -4,6 +4,7 @@ import { DatabaseService } from "../../database/database.service";
+ import { apiError } from "../auth/api-error";
+ import type { UserRole } from "../auth/auth.types";
+ import { writeAuditLog } from "../orders/order-write";
++import { assertInactiveWarehouseKeepsReceiver } from "../warehouses/goods-outside";
+ import {
+   FULFILLMENT_INCLUDE,
+   projectFulfillment,
+@@ -91,6 +92,9 @@ export class FulfillmentService {
+           "Không thể đổi kho khi nhân viên còn công việc chưa kết thúc.",
+         );
+       }
++      if (staff.warehouseId) {
++        await assertInactiveWarehouseKeepsReceiver(tx, staff.warehouseId, id);
++      }
+       if (input.warehouse_id) {
+         await tx.$queryRaw`SELECT id FROM "warehouses" WHERE id = ${input.warehouse_id}::uuid FOR SHARE`;
+         const warehouse = await tx.warehouse.findUnique({
+diff --git a/backend/src/modules/warehouses/goods-outside.ts b/backend/src/modules/warehouses/goods-outside.ts
+new file mode 100644
+index 0000000..97bcf1e
+--- /dev/null
++++ b/backend/src/modules/warehouses/goods-outside.ts
+@@ -0,0 +1,59 @@
++import type { Prisma } from "../../generated/prisma/client";
++import { apiError } from "../auth/api-error";
++
++/** Kho còn hàng đã bàn giao mà chưa giao xong cũng chưa nhập lại, tức là còn chờ nhận hoàn. */
++export async function hasGoodsOutside(
++  tx: Prisma.TransactionClient,
++  warehouseId: string,
++): Promise<boolean> {
++  const items = await tx.allocationItem.findMany({
++    where: {
++      allocation: {
++        warehouseId,
++        status: { not: "CANCELLED" },
++        order: { closedShortAt: null },
++        shipments: { some: { handedOverAt: { not: null } } },
++      },
++    },
++    select: {
++      quantity: true,
++      deliveryResultLines: { select: { deliveredQuantity: true } },
++      returnReceiptLines: { select: { quantity: true, notEligibleQuantity: true } },
++    },
++  });
++  return items.some((item) => {
++    const delivered = item.deliveryResultLines.reduce(
++      (sum, line) => sum + line.deliveredQuantity,
++      0,
++    );
++    const returned = item.returnReceiptLines.reduce(
++      (sum, line) => sum + line.quantity + line.notEligibleQuantity,
++      0,
++    );
++    return item.quantity > delivered + returned;
++  });
++}
++
++/** Chặn rút nhân viên cuối cùng khỏi kho đã ngừng còn chờ hàng: kho ngừng không gán người lại được. */
++export async function assertInactiveWarehouseKeepsReceiver(
++  tx: Prisma.TransactionClient,
++  warehouseId: string,
++  leavingStaffId: string,
++): Promise<void> {
++  await tx.$queryRaw`SELECT id FROM "warehouses" WHERE id = ${warehouseId}::uuid FOR UPDATE`;
++  const warehouse = await tx.warehouse.findUnique({
++    where: { id: warehouseId },
++    select: { active: true },
++  });
++  if (!warehouse || warehouse.active) return;
++  const others = await tx.user.count({
++    where: { warehouseId, role: "WAREHOUSE_STAFF", active: true, id: { not: leavingStaffId } },
++  });
++  if (others === 0 && (await hasGoodsOutside(tx, warehouseId))) {
++    throw apiError(
++      409,
++      "WAREHOUSE_NEEDS_STAFF",
++      "Kho đã ngừng còn hàng chưa về, không thể rút nhân viên kho cuối cùng.",
++    );
++  }
++}
+diff --git a/backend/src/modules/warehouses/warehouses.service.ts b/backend/src/modules/warehouses/warehouses.service.ts
+index 0710391..4593ed7 100644
+--- a/backend/src/modules/warehouses/warehouses.service.ts
++++ b/backend/src/modules/warehouses/warehouses.service.ts
+@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
+ import { DatabaseService } from "../../database/database.service";
+ import { Prisma } from "../../generated/prisma/client";
+ import { apiError } from "../auth/api-error";
++import { hasGoodsOutside } from "./goods-outside";
+ import { projectWarehouse } from "./warehouses.projection";
+ import { WarehouseListQuery, WarehouseWriteInput } from "./warehouses.validation";
+ 
+@@ -74,6 +75,11 @@ export class WarehousesService {
+           ]);
+           const hasOpenWork = (inventory._sum.quantity ?? 0) > 0 || (inventory._sum.reservedQuantity ?? 0) > 0 || openAllocations > 0;
+           if (hasOpenWork && dto.acknowledge_warnings !== true) throw apiError(409, "CATALOG_CONFIRMATION_REQUIRED", "Kho còn tồn hoặc nghiệp vụ đang xử lý. Cần xác nhận cảnh báo trước khi ngừng hoạt động.", [{ field: "acknowledge_warnings", reason: "deactivate_with_stock_or_open_work" }]);
++          if (openAllocations > 0
++            && (await tx.user.count({ where: { warehouseId: id, role: "WAREHOUSE_STAFF", active: true } })) === 0
++            && (await hasGoodsOutside(tx, id))) {
++            throw apiError(409, "WAREHOUSE_NEEDS_STAFF", "Kho còn hàng chưa về nhưng không có nhân viên kho. Gán nhân viên cho kho trước khi ngừng hoạt động.");
++          }
+         }
+         const warehouse = await tx.warehouse.update({ where: { id }, data });
+         if (actorId) await tx.auditLog.create({ data: { actorId, action: "WAREHOUSE_UPDATED", entityType: "WAREHOUSE", entityId: id, beforeState: { warehouse_code: existing.warehouseCode, name: existing.name, address: existing.address, active: existing.active }, afterState: { warehouse_code: warehouse.warehouseCode, name: warehouse.name, address: warehouse.address, active: warehouse.active }, reason: deactivates ? "Xác nhận ngừng hoạt động danh mục" : null } });

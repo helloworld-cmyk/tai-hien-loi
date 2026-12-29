@@ -1,0 +1,48 @@
+diff --git a/backend/src/modules/orders/orders.service.ts b/backend/src/modules/orders/orders.service.ts
+index 12f9b2b..d18a0a3 100644
+--- a/backend/src/modules/orders/orders.service.ts
++++ b/backend/src/modules/orders/orders.service.ts
+@@ -95,6 +95,14 @@ const ORDER_INCLUDE_SORTED_ITEMS = {
+   },
+ };
+ 
++function assertFutureDelivery(value: Date | null | undefined, status: 409 | 422): void {
++  if (value && value <= new Date()) {
++    throw apiError(status, "EXPECTED_DELIVERY_IN_PAST", "Hạn giao đã qua. Chọn hạn giao trong tương lai.", [
++      { field: "expected_delivery_at", reason: "in_past" },
++    ]);
++  }
++}
++
+ // QD-01: a draft or a refusal does not count as a successful handover.
+ const ORDER_CONTACT_DETAIL = {
+   ...ORDER_INCLUDE_SORTED_ITEMS,
+@@ -170,6 +178,7 @@ export class OrdersService {
+     const input = validateCreateOrderBody(rawBody);
+     const productIds = input.items.map((item) => item.product_id);
+ 
++    assertFutureDelivery(input.expected_delivery_at, 422);
+     try {
+       const created = await this.database.$transaction(async (tx) => {
+         await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR SHARE`;
+@@ -738,6 +747,11 @@ export class OrdersService {
+           updatedTotalVnd = computeTotalVndString(resultingItemsForTotal);
+         }
+ 
++        // Chỉ kiểm khi người dùng đổi hạn giao; hạn cũ đã qua sẽ bị chặn lúc xác nhận.
++        if (input.expected_delivery_at?.getTime() !== existing.expectedDeliveryAt?.getTime()) {
++          assertFutureDelivery(input.expected_delivery_at, 422);
++        }
++
+         const updatedOrder = await tx.order.update({
+           where: { id: existing.id },
+           data: {
+@@ -852,6 +866,8 @@ export class OrdersService {
+         );
+       }
+ 
++      assertFutureDelivery(existing.expectedDeliveryAt, 409);
++
+       const allocationId = await reserveOrderAllocation(tx, {
+         orderId: id, warehouseId, actorId, items: existing.items,
+       });

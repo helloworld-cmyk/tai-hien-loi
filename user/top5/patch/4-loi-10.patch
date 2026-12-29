@@ -1,0 +1,91 @@
+diff --git a/frontend/src/features/catalog/CatalogInventoryPage.tsx b/frontend/src/features/catalog/CatalogInventoryPage.tsx
+index a1c43fc..cb7df6b 100644
+--- a/frontend/src/features/catalog/CatalogInventoryPage.tsx
++++ b/frontend/src/features/catalog/CatalogInventoryPage.tsx
+@@ -317,6 +317,34 @@ export function CatalogInventoryPage({
+     }
+   }
+ 
++  async function reactivateProduct(product: Product) {
++    setBusy(true);
++    setError("");
++    try {
++      await catalogApi.updateProduct(product.id, { active: true });
++      setNotice("Đã kinh doanh lại sản phẩm.");
++      await loadProducts(mode === "inventory");
++    } catch (err) {
++      setError(errorText(err, "Không thể kích hoạt lại sản phẩm."));
++    } finally {
++      setBusy(false);
++    }
++  }
++
++  async function reactivateWarehouse(warehouse: Warehouse) {
++    setBusy(true);
++    setError("");
++    try {
++      await catalogApi.updateWarehouse(warehouse.id, { active: true });
++      setNotice("Đã kích hoạt lại kho.");
++      await loadWarehouses();
++    } catch (err) {
++      setError(errorText(err, "Không thể kích hoạt lại kho."));
++    } finally {
++      setBusy(false);
++    }
++  }
++
+   async function saveWarehouse(event: FormEvent) {
+     event.preventDefault();
+     if (!warehouseForm) return;
+@@ -750,7 +778,7 @@ export function CatalogInventoryPage({
+                             >
+                               Sửa
+                             </button>
+-                            {p.active && (
++                            {p.active ? (
+                               <button
+                                 aria-label={`Vô hiệu hóa ${p.product_code}`}
+                                 className="text-button danger"
+@@ -759,6 +787,16 @@ export function CatalogInventoryPage({
+                               >
+                                 Vô hiệu hóa
+                               </button>
++                            ) : (
++                              <button
++                                aria-label={`Kích hoạt lại ${p.product_code}`}
++                                className="text-button"
++                                type="button"
++                                disabled={busy}
++                                onClick={() => void reactivateProduct(p)}
++                              >
++                                Kích hoạt lại
++                              </button>
+                             )}
+                           </td>
+                         )}
+@@ -929,7 +967,7 @@ export function CatalogInventoryPage({
+                       >
+                         Sửa
+                       </button>
+-                      {warehouse.active && (
++                      {warehouse.active ? (
+                         <button
+                           type="button"
+                           className="text-button danger"
+@@ -937,6 +975,16 @@ export function CatalogInventoryPage({
+                         >
+                           Vô hiệu hóa
+                         </button>
++                      ) : (
++                        <button
++                          type="button"
++                          className="text-button"
++                          disabled={busy}
++                          aria-label={`Kích hoạt lại ${warehouse.warehouse_code}`}
++                          onClick={() => void reactivateWarehouse(warehouse)}
++                        >
++                          Kích hoạt lại
++                        </button>
+                       )}
+                     </>
+                   )}

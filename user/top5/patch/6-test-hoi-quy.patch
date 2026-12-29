@@ -1,0 +1,213 @@
+diff --git a/backend/test/sprint3-top5.integration.test.cjs b/backend/test/sprint3-top5.integration.test.cjs
+new file mode 100644
+index 0000000..b734023
+--- /dev/null
++++ b/backend/test/sprint3-top5.integration.test.cjs
+@@ -0,0 +1,181 @@
++const assert = require("node:assert/strict");
++const { randomUUID } = require("node:crypto");
++const { after, test } = require("node:test");
++const { setup } = require("./fulfillment-fixture.cjs");
++
++const { get, login, makeAccount, patch, post, request, rows, stock } = setup(after);
++
++const token = () => randomUUID().replaceAll("-", "").slice(0, 12);
++const later = (ms) => new Date(Date.now() + ms).toISOString();
++const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++
++async function adminSession() {
++  const id = randomUUID();
++  const username = `qa-admin-${token()}`;
++  await rows(
++    `INSERT INTO users(id,username,password_hash,role,active,version,updated_at)
++     SELECT $1,$2,password_hash,'ADMIN',true,1,now() FROM users WHERE username='coordinator01'`,
++    [id, username],
++  );
++  return login(username);
++}
++
++async function catalog(co) {
++  const key = `top5-${token()}`;
++  const product = await post("/products", co, {
++    product_code: key, name: "Hàng kiểm thử", unit: "cai", current_unit_price_vnd: "1000",
++  });
++  const warehouse = await post("/warehouses", co, {
++    warehouse_code: key, name: "Kho kiểm thử", address: "Hà Nội",
++  });
++  await request(`/warehouses/${warehouse.id}/inventory/${product.id}`, 200, {
++    method: "PUT", session: co, body: { quantity: 10, reason: "Khởi tạo" },
++  });
++  return { product, warehouse };
++}
++
++const draft = (co, product, extra = {}, status = 201) =>
++  post("/orders", co, {
++    order_code: `top5-${token()}`,
++    recipient_name: "Khách kiểm thử",
++    recipient_phone: "0900000000",
++    delivery_address: "Hà Nội",
++    items: [{ product_id: product.id, quantity: 2 }],
++    ...extra,
++  }, status);
++
++async function readyLot(co, staff, { product, warehouse }, extra = {}) {
++  const order = await draft(co, product, extra);
++  await post(`/orders/${order.id}/confirm`, co, { warehouse_id: warehouse.id }, 200);
++  const allocation = (await get(`/fulfillment?order_id=${order.id}`, co)).items[0];
++  await patch(`/fulfillment/staff/${staff.id}`, co, { warehouse_id: warehouse.id });
++  await patch(`/fulfillment/tasks/${allocation.task.id}`, co, { action: "assign", assignee_id: staff.id });
++  await patch(`/fulfillment/tasks/${allocation.task.id}`, staff, { action: "start" });
++  await patch(`/fulfillment/tasks/${allocation.task.id}`, staff, { action: "ready" });
++  return { order, allocation };
++}
++
++async function createShipment(co, admin, allocationId, status = 201, due = later(86_400_000)) {
++  const carrier = await post("/admin/carriers", admin, {
++    code: `T5_${token().toUpperCase()}`, name: "Đối tác kiểm thử",
++  });
++  return request("/carrier-demo/shipments", status, {
++    method: "POST",
++    session: co,
++    headers: { "Idempotency-Key": `top5-${randomUUID()}` },
++    body: { allocation_id: allocationId, carrier_id: carrier.id, handover_due_at: due },
++  });
++}
++
++test("09: đơn đã quá hạn giao vẫn lập được vận đơn, đơn còn hạn vẫn bị ràng buộc", async () => {
++  const co = await login("coordinator01");
++  const staff = await makeAccount("warehouse01");
++  const admin = await adminSession();
++  const stockroom = await catalog(co);
++
++  const onTime = await readyLot(co, staff, stockroom, { expected_delivery_at: later(3_600_000) });
++  const rejected = await createShipment(co, admin, onTime.allocation.id, 409);
++  assert.equal(rejected.code, "INVALID_HANDOVER_DEADLINE");
++
++  const late = await readyLot(co, staff, stockroom, { expected_delivery_at: later(4_000) });
++  await sleep(4_500);
++  const shipment = await createShipment(co, admin, late.allocation.id);
++  assert.equal(shipment.status, "DRAFT");
++});
++
++test("08: từ chối hạn giao đã qua khi tạo, sửa và xác nhận", async () => {
++  const co = await login("coordinator01");
++  const { product, warehouse } = await catalog(co);
++  const past = later(-3_600_000);
++
++  const created = await draft(co, product, { expected_delivery_at: past }, 422);
++  assert.equal(created.code, "EXPECTED_DELIVERY_IN_PAST");
++
++  const order = await draft(co, product, { expected_delivery_at: later(3_000) });
++  const edited = await patch(`/orders/${order.id}`, co, { reason: "Đổi hạn", expected_delivery_at: past }, 422);
++  assert.equal(edited.code, "EXPECTED_DELIVERY_IN_PAST");
++
++  await sleep(3_500);
++  const confirmed = await post(`/orders/${order.id}/confirm`, co, { warehouse_id: warehouse.id }, 409);
++  assert.equal(confirmed.code, "EXPECTED_DELIVERY_IN_PAST");
++  assert.equal((await stock(warehouse.id, product.id)).reserved_quantity, 0);
++
++  await patch(`/orders/${order.id}`, co, { reason: "Đổi hạn", expected_delivery_at: later(86_400_000) });
++  await post(`/orders/${order.id}/confirm`, co, { warehouse_id: warehouse.id }, 200);
++});
++
++test("14: đơn nháp có sản phẩm đã ngừng không được mời xác nhận", async () => {
++  const co = await login("coordinator01");
++  const { product } = await catalog(co);
++  const order = await draft(co, product);
++  const before = await get(`/orders/${order.id}/availability`, co);
++  assert.equal(before.can_confirm, true);
++
++  await patch(`/products/${product.id}`, co, { active: false, acknowledge_warnings: true });
++  const afterwards = await get(`/orders/${order.id}/availability`, co);
++  assert.equal(afterwards.can_confirm, false);
++  assert.ok(afterwards.warehouses.every((w) => w.items.every((i) => i.product_active === false)));
++});
++
++test("29: kho còn hàng ngoài đường luôn còn người nhận hoàn", async () => {
++  const co = await login("coordinator01");
++  const staff = await makeAccount("warehouse01");
++  const admin = await adminSession();
++  const stockroom = await catalog(co);
++  const other = (await catalog(co)).warehouse;
++  const { warehouse, product } = stockroom;
++  const move = (to, status = 200) =>
++    patch(`/fulfillment/staff/${staff.id}`, co, { warehouse_id: to }, status);
++  const deactivate = (status = 200) =>
++    patch(`/warehouses/${warehouse.id}`, co, { active: false, acknowledge_warnings: true }, status);
++
++  const lot = await readyLot(co, staff, stockroom);
++  const shipment = await createShipment(co, admin, lot.allocation.id);
++  await request(`/carrier-demo/shipments/${shipment.id}/handover`, 200, {
++    method: "POST",
++    session: co,
++    body: {
++      expected_version: shipment.version,
++      evidence: "Biên bản",
++      lines: shipment.lines.map((l) => ({ allocation_item_id: l.allocation_item_id, actual_quantity: l.quantity })),
++    },
++  });
++
++  // Kho còn hoạt động: vẫn chuyển người được, nhưng không ngừng được kho đang trống người.
++  await move(other.id);
++  assert.equal((await deactivate(409)).code, "WAREHOUSE_NEEDS_STAFF");
++
++  // Kho đã ngừng: không rút được người cuối cùng, kể cả qua quản trị đổi vai trò.
++  await move(warehouse.id);
++  await deactivate();
++  assert.equal((await move(other.id, 409)).code, "WAREHOUSE_NEEDS_STAFF");
++  const account = await get(`/admin/users/${staff.id}`, admin);
++  const demoted = await patch(`/admin/users/${staff.id}`, admin,
++    { expected_version: account.version, role: "COORDINATOR" }, 409);
++  assert.equal(demoted.code, "WAREHOUSE_NEEDS_STAFF");
++
++  const result = await request(`/reconciliation/shipments/${shipment.id}/results`, 201, {
++    method: "POST",
++    session: co,
++    headers: { "Idempotency-Key": `result-${randomUUID()}` },
++    body: {
++      lines: shipment.lines.map((l) => ({
++        allocation_item_id: l.allocation_item_id, delivered_quantity: 0, reason: "Khách không nhận",
++      })),
++    },
++  });
++  await request("/reconciliation/returns", 201, {
++    method: "POST",
++    session: staff,
++    headers: { "Idempotency-Key": `return-${randomUUID()}` },
++    body: {
++      delivery_attempt_id: result.delivery_attempt_id,
++      reason: "Nhận hàng hoàn",
++      lines: shipment.lines.map((l) => ({ allocation_item_id: l.allocation_item_id, eligible_quantity: 2 })),
++    },
++  });
++  assert.equal((await stock(warehouse.id, product.id)).quantity, 10);
++
++  // Hàng đã về đủ thì rút người bình thường.
++  await move(other.id);
++});
+diff --git a/frontend/test/catalog-inventory-ui.test.tsx b/frontend/test/catalog-inventory-ui.test.tsx
+index 04024f0..40e9554 100644
+--- a/frontend/test/catalog-inventory-ui.test.tsx
++++ b/frontend/test/catalog-inventory-ui.test.tsx
+@@ -600,3 +600,21 @@ test("TC-024 inventory: xóa kết quả cũ khi lọc lỗi và nạp lại khi
+   assert.equal(new URL(movementPaths[1], "http://localhost").searchParams.get("movement_type"), "RELEASE");
+   assert.equal(new URL(movementPaths[2], "http://localhost").searchParams.get("movement_type"), "RELEASE");
+ });
++
++test("10: sản phẩm đã ngừng có nút Kích hoạt lại và gửi active=true", async () => {
++  const bodies: unknown[] = [];
++  globalThis.fetch = async (_input, init) => {
++    const product = {
++      id: "p1", product_code: "SP-01", name: "Bàn phím", unit: "cai",
++      current_unit_price_vnd: "250000", unit_weight_kg: null, active: false,
++    };
++    if (init?.method === "PATCH") {
++      bodies.push(JSON.parse(String(init.body)));
++      return json({ ...product, active: true });
++    }
++    return json(page([product]));
++  };
++  render(<CatalogInventoryPage mode="products" role="COORDINATOR" />);
++  fireEvent.click(await screen.findByRole("button", { name: "Kích hoạt lại SP-01" }));
++  await waitFor(() => assert.deepEqual(bodies, [{ active: true }]));
++});

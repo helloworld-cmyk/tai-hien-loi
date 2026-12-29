@@ -1,0 +1,15 @@
+diff --git a/backend/src/modules/transport/carrier-shipment.service.ts b/backend/src/modules/transport/carrier-shipment.service.ts
+index 8883674..9610a7b 100644
+--- a/backend/src/modules/transport/carrier-shipment.service.ts
++++ b/backend/src/modules/transport/carrier-shipment.service.ts
+@@ -201,7 +201,9 @@ export class CarrierShipmentService {
+     due: Date,
+     orderDeadline: Date | null,
+   ): void {
+-    if (orderDeadline && due >= orderDeadline) {
++    // Đơn đã trễ thì mốc này không chặn nữa, nếu không lô hàng kẹt vĩnh viễn.
++    // Việc trễ đã có cảnh báo ORDER_DELIVERY_OVERDUE.
++    if (orderDeadline && orderDeadline > new Date() && due >= orderDeadline) {
+       throw apiError(
+         409,
+         "INVALID_HANDOVER_DEADLINE",
