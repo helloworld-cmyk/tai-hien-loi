@@ -38,10 +38,21 @@ psql_db() {
   docker exec -i taihien-dr-db-1 psql -U gearloop -d gearloop -v ON_ERROR_STOP=1 "$@"
 }
 
+# Rút checklist nhóm máy ảnh còn 1 mục để mỗi biên bản chỉ có 1 ô tải ảnh khi demo.
+# Chỉ sửa dữ liệu mẫu trong database thử, không đụng mã ứng dụng nên lỗi vẫn giữ nguyên.
+gon_checklist() {
+  psql_db -q <<'SQL'
+DELETE FROM "ChecklistTemplateItem" t USING "Category" c
+WHERE t."categoryId" = c.id AND c.name = 'Máy ảnh & Quay phim'
+  AND t.label <> 'Cảm biến không bụi bẩn';
+SQL
+}
+
 khoi_tao() { # $1 = image
   dc down -v >/dev/null 2>&1 || true
   APP_IMAGE="$1" dc up -d --no-build
   cho_app
+  gon_checklist
 }
 
 # Chạy test của bản sửa trên mã trước hoặc sau khi sửa, với database test riêng (gearloop_test).

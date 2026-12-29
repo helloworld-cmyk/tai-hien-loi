@@ -11,7 +11,7 @@
 
 1. `an@` mở <http://localhost:4320/items/1>, chọn **Ngày bắt đầu** và **Ngày kết thúc** đều là hôm nay → **Gửi yêu cầu đặt thuê**. Được đơn #1.
 2. `mai@`: **Yêu cầu thuê** → **Duyệt đơn**.
-3. **Nhận đồ:** `mai@` đọc mã OTC ở `/bookings/1/handover`; `an@` nhập mã, điền biên bản, tải ảnh → **Xác nhận nhận đồ**.
+3. **Nhận đồ:** `mai@` đọc mã OTC ở `/bookings/1/handover`; `an@` nhập mã, điền biên bản (1 mục kiểm tra, 1 ảnh) → **Xác nhận nhận đồ**.
 4. **Trả đồ:** lần này đổi vai. `an@` đọc **Mã xác thực trả đồ (OTC)**:
 
    ![Mã trả đồ](anh/B03/01-ma-otc-tra-do.png)
@@ -22,11 +22,14 @@
 
    ![Hẹn hoàn cọc](anh/B03/02-da-tra-do-hen-hoan-coc.png)
 
-6. Giả lập 49 giờ trôi qua, rồi **chờ 2 phút**:
+6. Giả lập 49 giờ trôi qua, rồi khởi động lại app:
 
    ```sh
    ./dung.sh lui-gio 1
+   ./dung.sh khoi-dong-lai
    ```
+
+   Hiện `App đã lên` là xem kết quả được ngay, không phải chờ. Khởi động lại rồi cọc vẫn không được hoàn.
 
 7. `an@` mở **Tiền cọc**: vẫn **Cọc còn giữ 19.250.000 ₫**.
 
@@ -209,7 +212,7 @@ Commit này còn thêm một đoạn trong `docs/guides/setup.md` và file `test
 
 ### Cho thầy xem bản đã sửa
 
-`./dung.sh sua`, làm lại bước 1–6, chờ khoảng 1 phút. **Tiền cọc** có dòng **Hoàn cọc**, còn giữ 0 ₫.
+`./dung.sh sua`, làm lại bước 1–6. Lần khởi động lại ở bước 6 làm bộ lên lịch chạy ngay, nên **Tiền cọc** có dòng **Hoàn cọc**, còn giữ 0 ₫.
 
 ![Cọc đã hoàn](anh/B03/sua-05-coc-da-hoan.png)
 

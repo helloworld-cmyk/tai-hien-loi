@@ -10,6 +10,8 @@ Cần Docker Desktop đang chạy. Mở terminal tại thư mục `TAI_HIEN_LOI/
 
 Mở <http://localhost:4320>. Bản demo này dùng database riêng (project Docker `taihien-dr`), không đụng bản GearLoop đang chạy ở cổng 4300.
 
+`moi` và `sua` còn rút checklist nhóm máy ảnh từ 5 mục xuống 1 (`Cảm biến không bụi bẩn`) để biên bản điền nhanh. Đây là chỉnh dữ liệu mẫu trong database demo, không đụng mã ứng dụng.
+
 Image nào chưa có thì script tự build từ đúng tag trong repo `gearloop/`. Build mất vài phút và cần mạng, nên **chạy thử cả hai lệnh `moi`, `sua` từ hôm trước**.
 
 ## 2. Tài khoản
@@ -35,7 +37,7 @@ Cổng 4300 và 4320 cùng là `localhost` nên dùng chung cookie: đăng nhậ
 |---|---|
 | `./dung.sh moi` | Database mới, bản có lỗi |
 | `./dung.sh sua` | Database mới, bản đã sửa B01–B03 |
-| `./dung.sh khoi-dong-lai` | Khởi động lại app (B01) |
+| `./dung.sh khoi-dong-lai` | Khởi động lại app (B01, B03) |
 | `./dung.sh nhat-ky 25` | 25 dòng log cuối của app |
 | `./dung.sh don` | Bảng đơn thuê và sổ cọc |
 | `./dung.sh lui-gio 1` | Giả lập 49 giờ sau khi trả đồ ở đơn 1 (B03) |
