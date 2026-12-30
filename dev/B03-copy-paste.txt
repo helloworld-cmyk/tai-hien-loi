@@ -1,0 +1,39 @@
+===== 5. GIẢ LẬP 49 GIỜ TRÔI QUA =====
+
+./dung.sh don
+
+./dung.sh lui-gio 1
+
+./dung.sh sua
+
+./dung.sh khoi-dong-lai
+
+./dung.sh moi
+
+
+Hiện "App đã lên" thì làm tiếp bước 6, không phải chờ.
+
+===== 7. CHO XEM BẢN ĐÃ SỬA (nếu được hỏi) =====
+
+./dung.sh sua
+
+Làm lại bước 1 đến 5. Khỏi chờ, khởi động lại app là nó hoàn cọc ngay:
+./dung.sh khoi-dong-lai
+
+Đợi hiện "App đã lên" rồi mở:
+http://localhost:4320/deposits
+
+Phải có dòng "Hoàn cọc", còn giữ 0 ₫.
+Lệnh curl ở bước 6 vẫn trả 500. Bản sửa không dùng route đó khi chạy Docker.
+
+Log của bộ lên lịch:
+./dung.sh nhat-ky 25
+
+
+===== 8. TEST TRƯỚC VÀ SAU KHI SỬA =====
+
+Kết quả mong đợi: 1 failed (expected 'RETURNED' to be 'CLOSED')
+./dung.sh test B03 truoc
+
+Kết quả mong đợi: 1 passed
+./dung.sh test B03 sau

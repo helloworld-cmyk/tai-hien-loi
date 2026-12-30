@@ -2,7 +2,7 @@
 
 - **Finding ID:** `202416182-UR05-B01-28` · **Chọn bảo vệ:** Không
 - **Tài khoản:** `coordinator01`
-- **Dữ liệu:** đơn `th-28-dc` (2 cái, địa chỉ "12 Ngõ Nhầm, Quận Sai, Hà Nội", khách nhận 0 vì sai địa chỉ, kho gốc đã nhận hoàn đủ 2). Tạo bằng `node tao-du-lieu.mjs ur05`.
+- **Dữ liệu:** đơn `th-28-dc` (2 cái, địa chỉ "12 Ngõ Nhầm, Quận Sai, Hà Nội", khách nhận 0 vì sai địa chỉ, kho gốc đã nhận hoàn đủ 2). Có sẵn sau `./dung.sh moi`.
 
 **Lỗi:** hàng đã về kho và sắp giao lại, nhưng không sửa được địa chỉ, số điện thoại của đơn.
 

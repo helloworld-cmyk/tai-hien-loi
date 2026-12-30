@@ -7,7 +7,7 @@
 
 ## Cách kiểm chứng
 
-1. Mở file [172880-CheckListv2-Nhóm 14.xlsx](<../../fulfillops-n14-user/172880-CheckListv2-Nhóm 14.xlsx>), sheet **Checklist v2**, dòng 5 "User Stories": ô C5 ghi 27.
+1. Mở file [172880-CheckListv2-Nhóm 14.xlsx](<../../../fulfillops-n14-user/172880-CheckListv2-Nhóm 14.xlsx>), sheet **Checklist v2**, dòng 5 "User Stories": ô C5 ghi 27.
 
    ![Dòng User Stories](anh/07/01-checklist-dong-user-stories.png)
 

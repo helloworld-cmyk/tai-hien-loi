@@ -58,17 +58,13 @@ Script build mã đang checkout thành image `top5-test`, dựng một Postgres 
 ### 4. Xem trên trình duyệt
 
 ```sh
-docker compose -f compose.yaml -f compose.override.local.yaml up --build -d    # http://localhost:5173
+cd ../TAI_HIEN_LOI/user/moi-truong
+./dung.sh sua      # database mới, build từ mã đang có: http://localhost:25180
+./dung.sh build    # sửa tiếp thì build lại, giữ dữ liệu
+./dung.sh moi      # quay về bản còn lỗi trước hôm demo
 ```
 
-> **Bản demo 25180 dùng chung image với bản này.** Sau lệnh trên, lần dựng demo kế tiếp sẽ chạy mã đã sửa và không tái hiện được lỗi. Trước hôm demo, build lại từ `main`:
->
-> ```sh
-> git switch main
-> docker compose build
-> cd ../TAI_HIEN_LOI/user/moi-truong
-> ./dung.sh moi && node tao-du-lieu.mjs && node tao-du-lieu.mjs ur05 && node tao-du-lieu.mjs doi-tac
-> ```
+Ba lệnh này dùng image riêng, không đụng bản ở cổng 5173.
 
 ### Bỏ bản sửa
 

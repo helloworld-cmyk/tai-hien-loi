@@ -7,11 +7,11 @@
 
 ## Cách kiểm chứng
 
-1. Mở [DOC-01 L100 và L102](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/docs/sprint-3/01-business-requirements.md?plain=1#L89-L103) ([bản trên máy](../../fulfillops-n14-user/docs/sprint-3/01-business-requirements.md)).
+1. Mở [DOC-01 L100 và L102](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/docs/sprint-3/01-business-requirements.md?plain=1#L89-L103) ([bản trên máy](../../../fulfillops-n14-user/docs/sprint-3/01-business-requirements.md)).
 
    ![PBI-06 và PBI-08](anh/04/01-doc-01-pbi-06-pbi-08.png)
 
-2. Mở [bảng actor DOC-02 L28–54](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/docs/sprint-3/02-functional-specification.md?plain=1#L28-L54) ([bản trên máy](../../fulfillops-n14-user/docs/sprint-3/02-functional-specification.md)).
+2. Mở [bảng actor DOC-02 L28–54](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/docs/sprint-3/02-functional-specification.md?plain=1#L28-L54) ([bản trên máy](../../../fulfillops-n14-user/docs/sprint-3/02-functional-specification.md)).
 
    ![Bảng actor](anh/04/02-doc-02-bang-actor.png)
 

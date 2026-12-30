@@ -4,7 +4,7 @@ Hạng 2 trong [top 5](README.md). Cách sửa: [CACH-SUA.md](CACH-SUA.md#loi-29
 
 - **Finding ID:** `202416182-UR05-B01-29` · **Chọn bảo vệ:** Có
 - **Tài khoản:** `coordinator01`, `thukho05`
-- **Dữ liệu:** đơn `th-29-kho` (2 cái `th-sp-29` ở `kho-th-05`, đã bàn giao, chưa ghi kết quả). `thukho05` là nhân viên duy nhất của kho. Tạo bằng `node tao-du-lieu.mjs ur05`.
+- **Dữ liệu:** đơn `th-29-kho` (2 cái `th-sp-29` ở `kho-th-05`, đã bàn giao, chưa ghi kết quả). `thukho05` là nhân viên duy nhất của kho. Có sẵn sau `./dung.sh moi`.
 - **Chỉ làm được một lần:** kho đã ngừng không bật lại được trên giao diện.
 
 **Lỗi:** chuyển nhân viên đi, ngừng kho, rồi hàng quay về thì không tài khoản nào ghi nhận hàng hoàn được.

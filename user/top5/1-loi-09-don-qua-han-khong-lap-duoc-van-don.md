@@ -14,7 +14,7 @@ Hạng 1 trong [top 5](README.md). Cách sửa: [CACH-SUA.md](CACH-SUA.md#loi-09
 
 ```sh
 cd TAI_HIEN_LOI/user/moi-truong
-node tao-du-lieu.mjs qua-han
+./dung.sh qua-han
 ```
 
 Script in ra hai mã đơn, dạng `th-09a-HHMM` (chưa lập vận đơn) và `th-09b-HHMM` (đang thiếu 2, chờ giao bù), cùng giờ phải chờ qua (khoảng 4 phút). Ảnh dưới chụp với đuôi `1759`.

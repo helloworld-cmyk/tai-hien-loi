@@ -7,7 +7,7 @@
 
 ## Cách kiểm chứng
 
-1. Mở [DOC-01 L1–76 trên GitHub](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/docs/sprint-3/01-business-requirements.md?plain=1#L1-L76) hoặc [bản trên máy](../../fulfillops-n14-user/docs/sprint-3/01-business-requirements.md).
+1. Mở [DOC-01 L1–76 trên GitHub](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/docs/sprint-3/01-business-requirements.md?plain=1#L1-L76) hoặc [bản trên máy](../../../fulfillops-n14-user/docs/sprint-3/01-business-requirements.md).
 2. Tiêu đề file là "Đặc tả Yêu cầu Nghiệp vụ", không phải Product Vision.
 
    ![DOC-01 mục 1](anh/03/01-doc-01-muc-1.png)

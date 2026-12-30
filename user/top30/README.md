@@ -9,12 +9,12 @@ Mã đơn, sản phẩm trong các file này bắt đầu bằng `th-`. Sheet gh
 1. Làm lại dữ liệu từ đầu, vì nhiều lỗi làm thay đổi dữ liệu khi tái hiện:
 
    ```sh
-   cd moi-truong
-   ./dung.sh moi && node tao-du-lieu.mjs && node tao-du-lieu.mjs ur05 && node tao-du-lieu.mjs doi-tac
+   cd ../moi-truong
+   ./dung.sh moi
    ```
 
 2. Chỉnh cửa sổ trình duyệt về 1366×768.
-3. Lỗi 09: chạy `node tao-du-lieu.mjs qua-han` ngay trước khi demo, chờ khoảng 4 phút.
+3. Lỗi 09: chạy `./dung.sh qua-han` ngay trước khi demo, chờ khoảng 4 phút.
 
 ## Lỗi làm thay đổi dữ liệu
 

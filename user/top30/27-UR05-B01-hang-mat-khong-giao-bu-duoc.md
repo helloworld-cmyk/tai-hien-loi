@@ -2,7 +2,7 @@
 
 - **Finding ID:** `202416182-UR05-B01-27` · **Chọn bảo vệ:** Có
 - **Tài khoản:** `coordinator01`
-- **Dữ liệu:** đơn `th-27-mat` (đặt 5, khách nhận 3, kho gốc nhận hoàn 1, còn 1 ngoài kho). Tạo bằng `node tao-du-lieu.mjs ur05`.
+- **Dữ liệu:** đơn `th-27-mat` (đặt 5, khách nhận 3, kho gốc nhận hoàn 1, còn 1 ngoài kho). Có sẵn sau `./dung.sh moi`.
 - **Chỉ làm được một lần:** bước 4 đóng đơn, không mở lại được.
 
 **Lỗi:** khách còn thiếu 2 và vẫn muốn nhận đủ. Hệ thống chỉ cho giao bù khi kho đã nhận đủ phần chưa giao, mà cái bị mất thì không bao giờ về.

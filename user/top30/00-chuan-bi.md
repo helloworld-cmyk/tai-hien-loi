@@ -5,21 +5,27 @@
 Cần Docker Desktop đang chạy và Node 18 trở lên. Mở terminal tại thư mục `TAI_HIEN_LOI/user/moi-truong`.
 
 ```sh
-./dung.sh                       # dựng bản demo (chỉ lần đầu hoặc sau khi tắt)
-node tao-du-lieu.mjs            # dữ liệu chung, chạy một lần
-node tao-du-lieu.mjs ur05       # dữ liệu cho lỗi 27, 28, 29
-node tao-du-lieu.mjs doi-tac    # 23 đối tác vận chuyển, cho lỗi 15
+./dung.sh moi        # database mới, bản có lỗi, đủ dữ liệu cho mọi bộ
 ```
 
-Mở <http://localhost:25180>. Bản demo này tách hẳn khỏi bản đang chạy ở cổng 5173.
+Mở <http://localhost:25180>. Bản demo này tách hẳn khỏi bản đang chạy ở cổng 5173, cả dữ liệu lẫn image.
 
-Muốn làm lại từ đầu (xóa sạch dữ liệu demo):
+Nhiều lỗi làm thay đổi dữ liệu khi tái hiện. Muốn làm lại thì chạy `./dung.sh reset`.
 
-```sh
-./dung.sh moi && node tao-du-lieu.mjs && node tao-du-lieu.mjs ur05 && node tao-du-lieu.mjs doi-tac
-```
+Riêng lỗi 09 cần đơn sắp quá hạn: chạy `./dung.sh qua-han` ngay trước khi demo, rồi chờ khoảng 4 phút.
 
-Riêng lỗi 09 cần đơn sắp quá hạn: chạy `node tao-du-lieu.mjs qua-han` ngay trước khi demo, rồi chờ khoảng 4 phút.
+| Lệnh | Việc |
+|---|---|
+| `./dung.sh moi` | Database mới, mã được review `f7e18da` (còn lỗi) |
+| `./dung.sh sua` | Database mới, build từ mã đang có trong repo |
+| `./dung.sh build` | Build lại mã đang có, giữ dữ liệu |
+| `./dung.sh reset` | Làm lại dữ liệu, giữ bản đang chạy |
+| `./dung.sh bat` / `tat` | Bật lại (giữ dữ liệu) / tắt |
+| `./dung.sh qua-han` | Hai đơn sắp quá hạn (lỗi 09) |
+| `./dung.sh kq` | Thêm một đơn chờ ghi kết quả (lỗi 33) |
+| `./dung.sh test` | Typecheck, lint và test trên mã đang có |
+
+Gõ `./dung.sh` để xem các lệnh còn lại (log, trạng thái, bảng đơn).
 
 ## 2. Tài khoản
 

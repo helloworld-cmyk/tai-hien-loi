@@ -2,7 +2,7 @@
 
 - **Finding ID:** `202416182-UR06-KHAC-15` · **Chọn bảo vệ:** Không
 - **Tài khoản:** `admin`
-- **Dữ liệu:** 23 đối tác (`node tao-du-lieu.mjs doi-tac`)
+- **Dữ liệu:** 23 đối tác (có sẵn sau `./dung.sh moi`)
 
 **Lỗi:** từ đối tác thứ 21 trở đi không hiện khi duyệt danh sách.
 
