@@ -1,6 +1,6 @@
 # 30. Gõ mã một đơn, màn đối soát mở đơn khác
 
-Hạng 1 trong [top 5 mới](README.md). **Finding ID:** chưa có trong sổ · **Bản được review:** commit `f7e18da`
+Hạng 1 trong [top 3 mới](README.md). **Finding ID:** chưa có trong sổ · **Bản được review:** commit `f7e18da`
 
 **Lỗi:** ở màn **Đối soát giao hàng**, gõ `th-30-1` thì app mở đơn `th-30-10`, có sẵn nút tạo lô giao bù và nút đóng đơn. Không có cảnh báo nào.
 
@@ -18,7 +18,7 @@ Hạng 1 trong [top 5 mới](README.md). **Finding ID:** chưa có trong sổ ·
    ./dung.sh moi
    ```
 
-   Lệnh này xóa dữ liệu demo cũ, dựng bản đang được review (còn lỗi) và tạo sẵn đơn cho cả 5 lỗi. Demo đang chạy sẵn đúng bản đó và chỉ cần dữ liệu sạch thì chạy `./dung.sh reset`.
+   Lệnh này xóa dữ liệu demo cũ, dựng bản đang được review (còn lỗi) và tạo sẵn đơn cho cả 3 lỗi. Demo đang chạy sẵn đúng bản đó và chỉ cần dữ liệu sạch thì chạy `./dung.sh reset`.
 3. Mở <http://localhost:25180> bằng Chrome. Nếu đang đăng nhập tài khoản khác, bấm **Đăng xuất** ở góc trên bên phải.
 4. Ở màn **Đăng nhập hệ thống**, gõ:
    - **Tên đăng nhập:** `coordinator01`
@@ -48,11 +48,11 @@ Thấy app mở **th-30-10**: nhãn **Đang xử lý**, đặt 3, đã giao 1, c
 
 ![Gõ th-30-1 ra th-30-10](anh/30/02-go-th-30-1-ra-th-30-10.png)
 
-**Bước 6 (đối chứng).** Xóa ô mã, gõ `th-21`, bấm **Tải đối soát**.
+**Bước 6 (đối chứng).** Xóa ô mã, gõ `th-23`, bấm **Tải đối soát**.
 
-Thấy báo **"Không tìm thấy đơn đã xác nhận theo mã đã nhập."** Cũng là gõ một mã không đầy đủ, nhưng lần này app từ chối, còn ở bước 5 thì tự mở đơn khác. Khác nhau ở chỗ `th-21` khớp một phần với nhiều đơn, còn `th-30-1` chỉ khớp một phần với đúng một đơn đã xác nhận.
+Thấy báo **"Không tìm thấy đơn đã xác nhận theo mã đã nhập."** Cũng là gõ một mã không đầy đủ, nhưng lần này app từ chối, còn ở bước 5 thì tự mở đơn khác. Khác nhau ở chỗ `th-23` khớp một phần với ba đơn đã xác nhận (`th-23a-nhap`, `th-23b-nhap`, `th-23c-nhap`), còn `th-30-1` chỉ khớp một phần với đúng một đơn đã xác nhận.
 
-![Gõ th-21 thì báo không thấy](anh/30/03-go-th-21-thi-bao-khong-thay.png)
+![Gõ th-23 thì báo không thấy](anh/30/03-go-th-23-thi-bao-khong-thay.png)
 
 ## Mong đợi và thực tế
 
@@ -62,6 +62,43 @@ Thấy báo **"Không tìm thấy đơn đã xác nhận theo mã đã nhập."*
 | **Thực tế** | App mở `th-30-10`, sẵn sàng cho giao bù hoặc đóng đơn |
 
 **Làm lại:** các bước trên không đổi dữ liệu, cứ làm lại từ bước 3.
+
+<a id="nguyen-nhan"></a>
+
+## Tại sao bị lỗi
+
+Màn đối soát không có API tra đơn theo mã. Nó mượn API tìm kiếm của màn **Đơn hàng**, rồi nếu kết quả chỉ có một đơn thì lấy luôn đơn đó, dù mã không khớp.
+
+**1. Màn đối soát gửi gì đi.** Khi bấm **Tải đối soát**, chuỗi đã gõ được gửi làm từ khóa tìm kiếm, kèm điều kiện chỉ lấy đơn đã xác nhận ([ReconciliationPage.tsx dòng 160–170](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/frontend/src/features/reconciliation/ReconciliationPage.tsx?plain=1#L160-L170)):
+
+```ts
+const result = await ordersApi.listOrders({
+  page: 1,
+  page_size: 20,
+  status: "CONFIRMED",
+  q: query,
+});
+resolvedId = result.items.find(
+    (candidate) =>
+      candidate.order_code.toLocaleLowerCase("vi") ===
+      query.toLocaleLowerCase("vi"),
+  )?.id ?? (result.items.length === 1 ? result.items[0].id : undefined);
+```
+
+**2. API tìm theo kiểu "có chứa".** Với điều phối viên, `q` khớp mọi đơn có mã **hoặc tên người nhận** chứa chuỗi đó ([orders.service.ts dòng 295–312](https://github.com/naclnacloh2o-blip/fulfillops/blob/f7e18da00e584b84fbe18edd2d4c4b067abf1ccc/backend/src/modules/orders/orders.service.ts?plain=1#L295-L312)). Kiểu tìm này hợp với ô tìm kiếm ở màn danh sách. `th-30-10` chứa `th-30-1` nên được coi là khớp.
+
+**3. Đơn đúng bị loại trước.** `th-30-1` còn nháp nên điều kiện `status: "CONFIRMED"` bỏ nó ra. Kết quả chỉ còn một đơn là `th-30-10`.
+
+**4. Nhánh dự phòng chọn thay người dùng.** Đoạn `find(...)` so đúng mã và không tìm thấy gì. Vế sau `??` thấy danh sách có đúng một đơn nên lấy `result.items[0]`. Đây là chỗ sai: app đã biết mã không khớp mà vẫn mở.
+
+| Gõ | API trả về | Khớp đúng mã | App làm |
+|---|---|---|---|
+| `th-30-1` | 1 đơn: `th-30-10` | không có | Mở `th-30-10` (nhánh dự phòng) |
+| `th-23` | 3 đơn: `th-23a-nhap`, `th-23b-nhap`, `th-23c-nhap` | không có | Báo "Không tìm thấy..." |
+
+Vì nhánh dự phòng tìm cả theo tên người nhận, gõ một phần tên mà chỉ một đơn đã xác nhận khớp thì đơn đó cũng được mở.
+
+**Hướng sửa:** bỏ vế `?? (result.items.length === 1 ? ...)`, chỉ nhận đơn khớp đúng mã.
 
 <a id="vi-sao"></a>
 

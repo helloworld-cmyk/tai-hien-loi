@@ -1,12 +1,12 @@
-# Bản FulfillOps sạch để demo lỗi, không đụng dữ liệu của bản đang chạy ở cổng 5173.
+# Bản FulfillOps để demo lỗi, không đụng dữ liệu và image của bản đang chạy ở cổng 5173.
 # Giao diện http://localhost:25180, API 23080, PostgreSQL 55480.
 services:
   frontend:
-    image: fulfillops-n14-user-frontend
+    image: ${APP_IMAGE:-taihien-user-app:goc}
     ports: !override
       - "127.0.0.1:25180:5173"
   backend:
-    image: fulfillops-n14-user-backend
+    image: ${APP_IMAGE:-taihien-user-app:goc}
     ports: !override
       - "127.0.0.1:23080:3000"
     environment:

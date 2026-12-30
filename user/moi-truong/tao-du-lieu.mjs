@@ -1,8 +1,12 @@
 // Tạo dữ liệu thử cho bản sạch (cổng 23080). Chỉ cần Node 18 trở lên.
-//   node tao-du-lieu.mjs           dữ liệu chung, chạy một lần ngay sau ./dung.sh
-//   node tao-du-lieu.mjs qua-han   hai đơn sắp quá hạn giao (lỗi 09)
-//   node tao-du-lieu.mjs doi-tac   thêm cho đủ 23 đối tác vận chuyển (lỗi 15)
-//   node tao-du-lieu.mjs ur05      ba đơn cho lỗi 27, 28, 29
+// Không cần gọi tay: ./dung.sh moi | sua | reset tự chạy, ./dung.sh qua-han | kq cho hai dữ liệu làm sát giờ demo.
+//   nhieu-don        101 đơn đã xác nhận (lỗi 37), chạy đầu tiên để chúng là đơn cũ nhất
+//   (không tham số)  dữ liệu chung, chạy ngay sau nhieu-don
+//   qua-han          hai đơn sắp quá hạn giao (lỗi 09)
+//   doi-tac          thêm cho đủ 23 đối tác vận chuyển (lỗi 15)
+//   ur05             ba đơn cho lỗi 27, 28, 29
+//   top5-moi         đơn cho bộ top5-moi/
+//   top5-kq          thêm một đơn chờ ghi kết quả (lỗi 33, dùng được một lần)
 import { randomUUID } from "node:crypto";
 
 const API = process.env.API ?? "http://localhost:23080/api";
@@ -136,6 +140,22 @@ if (mode === "doi-tac") {
   process.exit(0);
 }
 
+if (mode === "nhieu-don") {
+  if (await exists("th-37-cu")) {
+    console.log("Đã có dữ liệu lỗi 37. Muốn làm lại: ./dung.sh reset.");
+    process.exit(0);
+  }
+  // Lỗi 37: th-37-cu rồi 100 đơn mới hơn. Kho riêng để không lẫn vào việc của kho-hn-01.
+  const wh = await warehouse("kho-th-37", "Kho thử nhiều đơn");
+  const item = await product("th-sp-37", "Bút thử nhiều đơn");
+  await stock(wh, item, 200);
+  const deadline = after(30 * DAY);
+  await confirmed("th-37-cu", [[item, 1]], wh, deadline);
+  for (let n = 1; n <= 100; n++) await confirmed(`th-37-moi-${String(n).padStart(3, "0")}`, [[item, 1]], wh, deadline);
+  console.log("Xong dữ liệu lỗi 37: th-37-cu và 100 đơn mới hơn (kho-th-37).");
+  process.exit(0);
+}
+
 const hnStaff = await staff("warehouse01", hn);
 const general = await product("th-sp-chung", "Ổ cắm thử");
 await stock(hn, general, 200);
@@ -158,7 +178,7 @@ if (mode === "qua-han") {
 
 if (mode === "ur05") {
   if (await exists("th-27-mat")) {
-    console.log("Đã có dữ liệu UR05. Muốn làm lại: ./dung.sh moi rồi chạy lại.");
+    console.log("Đã có dữ liệu UR05. Muốn làm lại: ./dung.sh reset.");
     process.exit(0);
   }
   // Lỗi 27: đặt 5, khách nhận 3, kho mới nhận lại 1, còn 1 ngoài kho.
@@ -192,8 +212,63 @@ if (mode === "ur05") {
   process.exit(0);
 }
 
+if (mode === "top5-kq") {
+  const code = `th-33-kq-${new Date().toTimeString().slice(0, 8).replaceAll(":", "")}`;
+  await handedOver(await confirmed(code, [[general, 5]], hn), hnStaff, ghn);
+  console.log("Đơn mới chờ ghi kết quả: " + code);
+  process.exit(0);
+}
+
+if (mode === "top5-moi") {
+  if (await exists("th-30-10")) {
+    console.log("Đã có dữ liệu top5-moi. Muốn làm lại: ./dung.sh reset.");
+    process.exit(0);
+  }
+  // Lỗi 30: th-30-1 còn nháp, th-30-10 đã giao thiếu và kho đã nhận lại hàng.
+  await draft("th-30-1", [[general, 1]]);
+  const o30 = await confirmed("th-30-10", [[general, 3]], hn);
+  const h30 = await handedOver(o30, hnStaff, ghn);
+  await result(h30, 1);
+  await giveBack(h30, hnStaff, o30.id, 2);
+
+  // Lỗi 34: khách nhận 3/5, kho đã nhận lại 2, lô giao bù 2 cái đang soạn.
+  const item34 = await product("th-sp-34", "Đèn bàn thử");
+  await stock(hn, item34, 50);
+  const o34 = await confirmed("th-34-bu", [[item34, 5]], hn);
+  const h34 = await handedOver(o34, hnStaff, ghn);
+  await result(h34, 3);
+  await giveBack(h34, hnStaff, o34.id, 2);
+  const r34 = await co.get(`/reconciliation/orders/${o34.id}`);
+  await co.post(`/reconciliation/orders/${o34.id}/supplements`, {
+    warehouse_id: hn.id, reason: "Giao bù phần khách chưa nhận",
+    lines: r34.items.map((i) => ({ order_item_id: i.order_item_id, quantity: 2 })),
+  });
+  const lot34 = await openLot(o34.id);
+  await co.patch(`/fulfillment/tasks/${lot34.task.id}`, { action: "assign", assignee_id: hnStaff.id });
+  await hnStaff.client.patch(`/fulfillment/tasks/${lot34.task.id}`, { action: "start" });
+
+  // Lỗi 35: đơn nháp đặt 24 chai, kho còn 30 chai.
+  const item35 = (await list(co, "/products?page_size=100")).find((p) => p.product_code === "th-sp-35")
+    ?? await co.post("/products", { product_code: "th-sp-35", name: "Nước suối thử", unit: "chai", current_unit_price_vnd: "100000", unit_weight_kg: "0.5" });
+  await stock(hn, item35, 30);
+  await draft("th-35-nhap", [[item35, 24]]);
+
+  // Lỗi 36: thukho36 đang soạn một đơn, lúc demo mới khóa tài khoản.
+  const staff36 = await staff("thukho36", hn);
+  const o36 = await confirmed("th-36-khoa", [[general, 2]], hn);
+  const lot36 = await openLot(o36.id);
+  await co.patch(`/fulfillment/tasks/${lot36.task.id}`, { action: "assign", assignee_id: staff36.id });
+  await staff36.client.patch(`/fulfillment/tasks/${lot36.task.id}`, { action: "start" });
+
+  // Lỗi 33: đã bàn giao, chờ ghi kết quả.
+  await handedOver(await confirmed("th-33-kq", [[general, 5]], hn), hnStaff, ghn);
+
+  console.log("Xong dữ liệu top5-moi: th-30-1, th-30-10, th-34-bu, th-35-nhap, th-36-khoa, th-33-kq.");
+  process.exit(0);
+}
+
 if (await exists("th-22-mo")) {
-  console.log("Dữ liệu chung đã có. Muốn làm lại từ đầu: ./dung.sh moi rồi chạy lại.");
+  console.log("Dữ liệu chung đã có. Muốn làm lại từ đầu: ./dung.sh reset.");
   process.exit(0);
 }
 
